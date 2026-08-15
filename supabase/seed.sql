@@ -1,0 +1,3 @@
+-- Default data is included in supabase/migrations/202608150001_initial_schema.sql
+-- so production setup is reproducible with `supabase db push`.
+-- Do not add sample participant data to production.
