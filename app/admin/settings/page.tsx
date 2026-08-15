@@ -1,4 +1,5 @@
 import { Save } from "lucide-react";
+import { LogoUploadForm } from "@/components/admin/LogoUploadForm";
 import { upsertSettingAction } from "@/app/actions";
 import { AdminPage } from "@/components/admin/AdminPage";
 import { getSettings } from "@/lib/data";
@@ -27,10 +28,11 @@ export default async function SettingsPage() {
             </div>
             <div className="field">
               <label>URL Logo Aktif</label>
-              <input className="input" name="setting.logo_url" defaultValue={settings.logo_url || ""} placeholder="Disimpan otomatis setelah upload logo" />
+              <input className="input" name="setting.logo_url" defaultValue={settings.logo_url || ""} placeholder="Disimpan otomatis setelah upload logo" readOnly />
               <span className="help">Logo production di-upload melalui Supabase Storage oleh ADMIN.</span>
             </div>
           </div>
+          <LogoUploadForm logoUrl={settings.logo_url} />
         </section>
         <section className="form-section">
           <h2>2. Periode & Status Pendaftaran</h2>

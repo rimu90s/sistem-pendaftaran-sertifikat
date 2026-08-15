@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getQuestions } from "@/lib/data";
+import { getQuestions, requireAdminRole } from "@/lib/data";
 import { normalizePhone } from "@/lib/format";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import { buildDynamicRegistrationSchema } from "@/lib/validation";
@@ -130,6 +130,7 @@ export async function submitRegistrationAction(
 }
 
 export async function updateRegistrationStatusAction(formData: FormData) {
+  await requireAdminRole();
   const id = String(formData.get("id") || "");
   const status = String(formData.get("status") || "");
   const supabase = createSupabaseAdminClient();
@@ -141,6 +142,7 @@ export async function updateRegistrationStatusAction(formData: FormData) {
 }
 
 export async function upsertSettingAction(formData: FormData) {
+  await requireAdminRole();
   const supabase = createSupabaseAdminClient();
   if (!supabase) return;
   const keys = Array.from(formData.keys()).filter((key) => key.startsWith("setting."));
@@ -156,6 +158,7 @@ export async function upsertSettingAction(formData: FormData) {
 }
 
 export async function saveScheduleAction(formData: FormData) {
+  await requireAdminRole();
   const supabase = createSupabaseAdminClient();
   if (!supabase) return;
   const id = String(formData.get("id") || "");
@@ -194,6 +197,7 @@ export async function saveScheduleAction(formData: FormData) {
 }
 
 export async function saveContentItemAction(formData: FormData) {
+  await requireAdminRole();
   const supabase = createSupabaseAdminClient();
   if (!supabase) return;
   const id = String(formData.get("id") || "");
@@ -211,6 +215,7 @@ export async function saveContentItemAction(formData: FormData) {
 }
 
 export async function saveQuestionAction(formData: FormData) {
+  await requireAdminRole();
   const supabase = createSupabaseAdminClient();
   if (!supabase) return;
   const id = String(formData.get("id") || "");
@@ -236,6 +241,7 @@ export async function saveQuestionAction(formData: FormData) {
 }
 
 export async function createAdminUserAction(formData: FormData) {
+  await requireAdminRole();
   const supabase = createSupabaseAdminClient();
   if (!supabase) return;
   const email = String(formData.get("email") || "");
@@ -252,6 +258,46 @@ export async function createAdminUserAction(formData: FormData) {
     });
   }
   revalidatePath("/admin/users");
+}
+
+export async function uploadLogoAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireAdminRole();
+  const supabase = createSupabaseAdminClient();
+  if (!supabase) return { ok: false, message: "Konfigurasi Supabase belum tersedia." };
+
+  const file = formData.get("logo");
+  if (!(file instanceof File) || file.size === 0) {
+    return { ok: false, message: "Pilih file logo terlebih dahulu." };
+  }
+
+  const allowed = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
+  if (!allowed.includes(file.type)) {
+    return { ok: false, message: "Format logo harus PNG, JPG, WEBP, atau SVG." };
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    return { ok: false, message: "Ukuran logo maksimal 2 MB." };
+  }
+
+  const extension = file.name.split(".").pop()?.toLowerCase() || "png";
+  const path = `logo-${Date.now()}.${extension}`;
+  const { error } = await supabase.storage.from("branding").upload(path, file, {
+    contentType: file.type,
+    upsert: false,
+  });
+  if (error) return { ok: false, message: "Logo tidak dapat di-upload." };
+
+  const { data } = supabase.storage.from("branding").getPublicUrl(path);
+  await supabase
+    .from("app_settings")
+    .update({ value: data.publicUrl, updated_at: new Date().toISOString() })
+    .eq("key", "logo_url");
+
+  revalidatePath("/");
+  revalidatePath("/admin/settings");
+  return { ok: true, message: "Logo berhasil di-upload." };
 }
 
 function friendlyRegistrationError(message: string) {
