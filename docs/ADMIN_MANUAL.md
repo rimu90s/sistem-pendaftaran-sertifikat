@@ -24,7 +24,9 @@ Status rules:
 
 ## Jadwal
 
-Use `/admin/schedules` to create service dates and configure morning/afternoon quotas. Disable schedules that already have historical registrations instead of deleting them.
+Use `/admin/schedules` to create service dates from a date range. Choose start date, end date, active weekdays, morning/afternoon hours, and each session quota, then submit “Buat Jadwal dari Rentang”.
+
+Use “Tambah Satu Tanggal” only for special one-day overrides. Disable schedules that already have historical registrations instead of deleting them.
 
 ## Konten
 
@@ -40,6 +42,8 @@ System questions such as `employee_number` and `schedule` are protected because 
 Use `/admin/settings` for identity, public copy, registration period, pickup period, quotas, service times, registration prefix, closed-page copy, and success-page copy.
 
 Settings are saved explicitly with “Simpan Pengaturan”; they are not saved on each keypress.
+
+Date and time inputs use browser date/time controls. Registration period controls when the public form accepts submissions; pickup period controls which dates can be generated for certificate pickup.
 
 ## Pengguna Admin
 

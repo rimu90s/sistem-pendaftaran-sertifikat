@@ -145,16 +145,98 @@ export async function upsertSettingAction(formData: FormData) {
   await requireAdminRole();
   const supabase = createSupabaseAdminClient();
   if (!supabase) return;
-  const keys = Array.from(formData.keys()).filter((key) => key.startsWith("setting."));
+  const keys = Array.from(new Set(Array.from(formData.keys()).filter((key) => key.startsWith("setting."))));
   for (const key of keys) {
     const settingKey = key.replace("setting.", "");
     await supabase
       .from("app_settings")
-      .update({ value: formData.get(key), updated_at: new Date().toISOString() })
+      .update({ value: normalizeSettingValue(settingKey, formData), updated_at: new Date().toISOString() })
       .eq("key", settingKey);
   }
   revalidatePath("/");
   revalidatePath("/admin/settings");
+}
+
+export async function generateScheduleRangeAction(formData: FormData) {
+  await requireAdminRole();
+  const supabase = createSupabaseAdminClient();
+  if (!supabase) return;
+
+  const startDate = String(formData.get("start_date") || "");
+  const endDate = String(formData.get("end_date") || "");
+  const weekdays = formData.getAll("weekdays").map(Number);
+  const overwriteExisting = formData.get("overwrite_existing") === "on";
+  const status = String(formData.get("status") || "ACTIVE");
+  const notes = String(formData.get("notes") || "");
+  const morningStart = String(formData.get("morning_start_time") || "09:00");
+  const morningEnd = String(formData.get("morning_end_time") || "12:00");
+  const afternoonStart = String(formData.get("afternoon_start_time") || "13:00");
+  const afternoonEnd = String(formData.get("afternoon_end_time") || "15:00");
+  const morningQuota = Number(formData.get("morning_quota") || 15);
+  const afternoonQuota = Number(formData.get("afternoon_quota") || 10);
+
+  if (!startDate || !endDate || startDate > endDate || weekdays.length === 0) return;
+
+  const dates = enumerateDates(startDate, endDate).filter((date) => weekdays.includes(date.getDay()));
+  for (const date of dates) {
+    const scheduleDate = date.toISOString().slice(0, 10);
+    const { data: existing } = await supabase
+      .from("schedules")
+      .select("id")
+      .eq("schedule_date", scheduleDate)
+      .maybeSingle();
+
+    let scheduleId = existing?.id as string | undefined;
+    if (scheduleId && overwriteExisting) {
+      await supabase
+        .from("schedules")
+        .update({ status, notes, is_manual_override: true })
+        .eq("id", scheduleId);
+    }
+
+    if (!scheduleId) {
+      const { data } = await supabase
+        .from("schedules")
+        .insert({
+          schedule_date: scheduleDate,
+          status,
+          notes,
+          is_manual_override: false,
+        })
+        .select("id")
+        .single();
+      scheduleId = data?.id;
+    }
+
+    if (scheduleId && (!existing || overwriteExisting)) {
+      await supabase.from("service_slots").upsert(
+        [
+          {
+            schedule_id: scheduleId,
+            slot_code: "MORNING",
+            label: "Pagi",
+            start_time: morningStart,
+            end_time: morningEnd,
+            quota: morningQuota,
+            is_active: true,
+          },
+          {
+            schedule_id: scheduleId,
+            slot_code: "AFTERNOON",
+            label: "Siang",
+            start_time: afternoonStart,
+            end_time: afternoonEnd,
+            quota: afternoonQuota,
+            is_active: true,
+          },
+        ],
+        { onConflict: "schedule_id,slot_code" },
+      );
+    }
+  }
+
+  revalidatePath("/admin/schedules");
+  revalidatePath("/");
 }
 
 export async function saveScheduleAction(formData: FormData) {
@@ -313,4 +395,47 @@ function friendlyRegistrationError(message: string) {
 function optionalNumber(value: FormDataEntryValue | null) {
   if (value === null || value === "") return null;
   return Number(value);
+}
+
+function normalizeSettingValue(settingKey: string, formData: FormData) {
+  if (settingKey === "service_weekdays") {
+    return formData.getAll("setting.service_weekdays").map(Number);
+  }
+
+  if (["show_remaining_quota", "show_service_hours", "show_terms"].includes(settingKey)) {
+    return formData.getAll(`setting.${settingKey}`).includes("true");
+  }
+
+  const raw = String(formData.get(`setting.${settingKey}`) || "");
+  if (
+    [
+      "daily_quota",
+      "morning_quota",
+      "afternoon_quota",
+      "near_full_threshold_percent",
+    ].includes(settingKey)
+  ) {
+    return Number(raw);
+  }
+
+  if (["registration_open_at", "registration_close_at"].includes(settingKey) && raw) {
+    return raw.includes("+") || raw.endsWith("Z") ? raw : `${raw}:00+07:00`;
+  }
+
+  return raw;
+}
+
+function enumerateDates(startDate: string, endDate: string) {
+  const [startYear, startMonth, startDay] = startDate.split("-").map(Number);
+  const [endYear, endMonth, endDay] = endDate.split("-").map(Number);
+  const cursor = new Date(Date.UTC(startYear, startMonth - 1, startDay));
+  const end = new Date(Date.UTC(endYear, endMonth - 1, endDay));
+  const dates: Date[] = [];
+
+  while (cursor <= end) {
+    dates.push(new Date(cursor));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+
+  return dates;
 }

@@ -55,7 +55,7 @@ export function ScheduleCalendar({
 
   return (
     <div className="schedule-picker">
-      <div>
+      <div className="calendar-column">
         <button className="calendar-trigger" type="button">
           <span>{selectedSchedule ? formatDate(selectedSchedule.schedule_date) : "Pilih tanggal"}</span>
           <CalendarDays size={20} />
@@ -144,7 +144,7 @@ export function ScheduleCalendar({
               {selectedSchedule.quota} peserta
             </p>
             <hr />
-            <strong>Jam pelayanan</strong>
+            <strong>Pilih Sesi Pelayanan</strong>
             <div className="slot-grid">
               {selectedSchedule.slots.map((slot) => {
                 const disabled = !slot.is_active || slot.registered_count >= slot.quota;
@@ -166,7 +166,7 @@ export function ScheduleCalendar({
                     <strong>{slot.label}</strong>
                     <span>{formatTimeRange(slot.start_time, slot.end_time)}</span>
                     <span>
-                      Sisa {Math.max(slot.quota - slot.registered_count, 0)} dari {slot.quota}
+                      {disabled ? "Penuh" : `Sisa ${Math.max(slot.quota - slot.registered_count, 0)} dari ${slot.quota}`}
                     </span>
                   </label>
                 );

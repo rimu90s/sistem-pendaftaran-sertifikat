@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
+import { CheckCircle2, ClipboardPenLine } from "lucide-react";
 import { submitRegistrationAction, type ActionState } from "@/app/actions";
 import { ScheduleCalendar } from "@/components/public/ScheduleCalendar";
 import type { AppSettings, FormQuestion, ScheduleWithSlots } from "@/types/app";
@@ -21,20 +22,28 @@ export function RegistrationForm({
 
   return (
     <section className="card section-card">
-      <h2>{settings.form_title}</h2>
-      <p>{settings.form_intro}</p>
+      <div className="form-panel-header compact">
+        <div>
+          <h2><ClipboardPenLine size={22} /> {settings.form_title}</h2>
+          <p>{settings.form_intro}</p>
+        </div>
+      </div>
       {!state.ok && state.message && <div className="alert error">{state.message}</div>}
       <form action={action} className="form-grid">
-        {questions
-          .filter((question) => question.field_type !== "schedule")
-          .map((question) => (
-            <DynamicField key={question.id} question={question} />
-          ))}
+        <div className="public-form-section">
+          <div className="section-kicker">Data Peserta</div>
+          <div className="public-question-grid">
+            {questions
+              .filter((question) => question.field_type !== "schedule")
+              .map((question) => (
+                <DynamicField key={question.id} question={question} />
+              ))}
+          </div>
+        </div>
 
-        <div className="field">
-          <label>
-            Jadwal Pengambilan Sertifikat <span className="required">*</span>
-          </label>
+        <div className="public-form-section">
+          <div className="section-kicker">Jadwal Pengambilan</div>
+          <p className="help">Tanggal penuh atau tidak aktif tidak dapat dipilih. Setelah memilih tanggal, pilih salah satu sesi pelayanan.</p>
           <ScheduleCalendar schedules={schedules} settings={settings} />
         </div>
 
@@ -117,6 +126,7 @@ function SubmitButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
   return (
     <button className="btn btn-primary btn-wide" type="submit" disabled={pending}>
+      <CheckCircle2 size={24} />
       {pending ? "Menyimpan pendaftaran..." : label}
     </button>
   );

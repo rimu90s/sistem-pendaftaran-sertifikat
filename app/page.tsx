@@ -24,6 +24,12 @@ export default async function PublicRegistrationPage() {
           </div>
           {open ? (
             <>
+              <div className="public-flow" aria-label="Alur pendaftaran">
+                <div><strong>1</strong><span>Isi data peserta</span></div>
+                <div><strong>2</strong><span>Pilih tanggal</span></div>
+                <div><strong>3</strong><span>Pilih sesi</span></div>
+                <div><strong>4</strong><span>Simpan nomor pendaftaran</span></div>
+              </div>
               <ServiceInfo settings={settings} />
               {settings.show_terms && <TermsCard terms={terms} />}
               <RegistrationForm questions={questions} schedules={schedules} settings={settings} />
