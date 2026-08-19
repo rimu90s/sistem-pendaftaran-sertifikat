@@ -51,6 +51,17 @@ Apply to a linked Supabase project:
 npx supabase db push
 ```
 
+## Import Data Excel Lama
+
+Gunakan dry-run dulu:
+
+```bash
+npm run import:legacy-excel -- "C:\Users\rimu9\Downloads\DB - Sistem Pendaftaran Sertifikat.xlsx"
+```
+
+Jika preview sudah benar dan `.env.local` berisi Supabase secret key, jalankan dengan `--apply`.
+Detail mapping ada di [docs/LEGACY_EXCEL_IMPORT.md](docs/LEGACY_EXCEL_IMPORT.md).
+
 ## Routes
 
 - Public: `/`, `/registration-success/[code]`

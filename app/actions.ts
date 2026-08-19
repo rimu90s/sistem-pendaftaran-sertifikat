@@ -83,7 +83,11 @@ export async function submitRegistrationAction(
   const answers: Record<string, string> = {};
   for (const question of questions) {
     if (question.field_type !== "schedule") {
-      answers[question.field_key] = String(formData.get(`answers.${question.field_key}`) || "");
+      const answerName = `answers.${question.field_key}`;
+      answers[question.field_key] =
+        question.field_type === "checkbox"
+          ? formData.getAll(answerName).map(String).join(", ")
+          : String(formData.get(answerName) || "");
     }
   }
 
@@ -296,28 +300,96 @@ export async function saveContentItemAction(formData: FormData) {
   revalidatePath("/");
 }
 
+export async function setContentItemActiveAction(formData: FormData) {
+  await requireAdminRole();
+  const supabase = createSupabaseAdminClient();
+  if (!supabase) return;
+  const id = String(formData.get("id") || "");
+  if (!id) return;
+  await supabase
+    .from("content_items")
+    .update({
+      is_active: formData.get("is_active") === "true",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id);
+  revalidatePath("/admin/content");
+  revalidatePath("/");
+}
+
 export async function saveQuestionAction(formData: FormData) {
   await requireAdminRole();
   const supabase = createSupabaseAdminClient();
   if (!supabase) return;
   const id = String(formData.get("id") || "");
+  const { data: existingQuestion } = id
+    ? await supabase
+        .from("form_questions")
+        .select("id,field_key,field_type,is_system")
+        .eq("id", id)
+        .maybeSingle()
+    : { data: null };
+  const isCriticalSystemField =
+    Boolean(existingQuestion?.is_system) ||
+    CRITICAL_FORM_FIELD_KEYS.includes(String(formData.get("field_key") || ""));
   const question = {
-    field_key: String(formData.get("field_key") || ""),
+    field_key: isCriticalSystemField
+      ? existingQuestion?.field_key || normalizeLegacyFieldKey(String(formData.get("field_key") || ""))
+      : normalizeLegacyFieldKey(String(formData.get("field_key") || "")),
     label: String(formData.get("label") || ""),
-    field_type: String(formData.get("field_type") || "text"),
+    field_type: isCriticalSystemField
+      ? existingQuestion?.field_type || normalizeFieldType(String(formData.get("field_type") || "text"))
+      : normalizeFieldType(String(formData.get("field_type") || "text")),
     placeholder: String(formData.get("placeholder") || ""),
     help_text: String(formData.get("help_text") || ""),
-    required: formData.get("required") === "on",
+    required: isCriticalSystemField ? true : formData.get("required") === "on",
     min_length: optionalNumber(formData.get("min_length")),
     max_length: optionalNumber(formData.get("max_length")),
     validation_type: String(formData.get("validation_type") || "none"),
     validation_pattern: String(formData.get("validation_pattern") || ""),
     validation_message: String(formData.get("validation_message") || ""),
     sort_order: Number(formData.get("sort_order") || 1),
-    is_active: formData.get("is_active") === "on",
+    is_active: isCriticalSystemField ? true : formData.get("is_active") === "on",
   };
-  if (id) await supabase.from("form_questions").update(question).eq("id", id);
-  else await supabase.from("form_questions").insert(question);
+  let questionId = id;
+  if (id) {
+    await supabase.from("form_questions").update(question).eq("id", id);
+  } else {
+    const { data } = await supabase.from("form_questions").insert(question).select("id").single();
+    questionId = data?.id || "";
+  }
+
+  if (questionId) {
+    await replaceQuestionOptions(questionId, String(question.field_type), formData);
+  }
+  revalidatePath("/admin/content");
+  revalidatePath("/");
+}
+
+export async function setQuestionActiveAction(formData: FormData) {
+  await requireAdminRole();
+  const supabase = createSupabaseAdminClient();
+  if (!supabase) return;
+  const id = String(formData.get("id") || "");
+  if (!id) return;
+
+  const { data: question } = await supabase
+    .from("form_questions")
+    .select("is_system,field_key")
+    .eq("id", id)
+    .maybeSingle();
+  if (question?.is_system || CRITICAL_FORM_FIELD_KEYS.includes(String(question?.field_key || ""))) {
+    revalidatePath("/admin/content");
+    return;
+  }
+
+  await supabase
+    .from("form_questions")
+    .update({
+      is_active: formData.get("is_active") === "true",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id);
   revalidatePath("/admin/content");
   revalidatePath("/");
 }
@@ -395,6 +467,62 @@ function friendlyRegistrationError(message: string) {
 function optionalNumber(value: FormDataEntryValue | null) {
   if (value === null || value === "") return null;
   return Number(value);
+}
+
+const CRITICAL_FORM_FIELD_KEYS = ["full_name", "employee_number", "phone", "schedule"];
+const FIELD_TYPES = ["text", "textarea", "tel", "email", "number", "select", "radio", "checkbox", "date", "schedule"];
+
+function normalizeLegacyFieldKey(value: string) {
+  const key = value.trim();
+  const legacyMap: Record<string, string> = {
+    fullName: "full_name",
+    employeeNo: "employee_number",
+    scheduleId: "schedule",
+  };
+  return legacyMap[key] || key;
+}
+
+function normalizeFieldType(value: string) {
+  return FIELD_TYPES.includes(value) ? value : "text";
+}
+
+async function replaceQuestionOptions(
+  questionId: string,
+  fieldType: string,
+  formData: FormData,
+) {
+  if (!["select", "radio", "checkbox"].includes(fieldType)) return;
+  const supabase = createSupabaseAdminClient();
+  if (!supabase) return;
+
+  const options = String(formData.get("options_text") || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line, index) => {
+      const [rawLabel, rawValue] = line.split("|").map((part) => part.trim());
+      const label = rawLabel || rawValue;
+      return {
+        question_id: questionId,
+        label,
+        value: rawValue || slugifyOptionValue(label),
+        sort_order: index + 1,
+        is_active: true,
+      };
+    });
+
+  await supabase.from("form_question_options").delete().eq("question_id", questionId);
+  if (options.length > 0) {
+    await supabase.from("form_question_options").insert(options);
+  }
+}
+
+function slugifyOptionValue(value: string) {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
 }
 
 function normalizeSettingValue(settingKey: string, formData: FormData) {

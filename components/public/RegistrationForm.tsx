@@ -101,6 +101,46 @@ function DynamicField({ question }: { question: FormQuestion }) {
     );
   }
 
+  if (question.field_type === "radio") {
+    return (
+      <fieldset className="field option-field">
+        <legend>
+          {question.label}
+          {required}
+        </legend>
+        <div className="option-stack">
+          {question.options?.map((option) => (
+            <label className="check-card" key={option.id}>
+              <input type="radio" name={name} value={option.value} required={question.required} />
+              <span>{option.label}</span>
+            </label>
+          ))}
+        </div>
+        {question.help_text && <span className="help">{question.help_text}</span>}
+      </fieldset>
+    );
+  }
+
+  if (question.field_type === "checkbox") {
+    return (
+      <fieldset className="field option-field">
+        <legend>
+          {question.label}
+          {required}
+        </legend>
+        <div className="option-stack">
+          {(question.options && question.options.length > 0 ? question.options : [{ id: question.id, label: question.label, value: "true" }]).map((option) => (
+            <label className="check-card" key={option.id}>
+              <input type="checkbox" name={name} value={option.value} />
+              <span>{option.label}</span>
+            </label>
+          ))}
+        </div>
+        {question.help_text && <span className="help">{question.help_text}</span>}
+      </fieldset>
+    );
+  }
+
   return (
     <div className="field">
       <label htmlFor={question.field_key}>
@@ -111,7 +151,7 @@ function DynamicField({ question }: { question: FormQuestion }) {
         className="input"
         id={question.field_key}
         name={name}
-        type={question.field_type === "tel" ? "tel" : question.field_type === "email" ? "email" : "text"}
+        type={inputType(question.field_type)}
         placeholder={question.placeholder || undefined}
         required={question.required}
         minLength={question.min_length || undefined}
@@ -120,6 +160,14 @@ function DynamicField({ question }: { question: FormQuestion }) {
       {question.help_text && <span className="help">{question.help_text}</span>}
     </div>
   );
+}
+
+function inputType(fieldType: FormQuestion["field_type"]) {
+  if (fieldType === "tel") return "tel";
+  if (fieldType === "email") return "email";
+  if (fieldType === "number") return "number";
+  if (fieldType === "date") return "date";
+  return "text";
 }
 
 function SubmitButton({ label }: { label: string }) {
