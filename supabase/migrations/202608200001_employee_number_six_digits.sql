@@ -3,7 +3,7 @@ alter table public.registrations
 
 alter table public.registrations
   add constraint registrations_employee_number_check
-  check (employee_number ~ '^[0-9]{1,6}$');
+  check (employee_number ~ '^[0-9]{1,6}$') not valid;
 
 update public.form_questions
 set
