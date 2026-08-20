@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { ArrowLeft, Pencil } from "lucide-react";
-import { updateRegistrationStatusAction } from "@/app/actions";
+import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import { deleteRegistrationAction, updateRegistrationStatusAction } from "@/app/actions";
 import { AdminPage } from "@/components/admin/AdminPage";
+import { ConfirmSubmitButton } from "@/components/ui/ConfirmSubmitButton";
+import { PendingSubmitButton } from "@/components/ui/PendingSubmitButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { getRegistrationById, getSchedules } from "@/lib/data";
 import { displayPhone, formatDateShort, formatDateTime, formatTimeRange } from "@/lib/format";
@@ -89,8 +91,24 @@ export default async function RegistrationDetailPage({
                 </select>
               </div>
               <div className="field" style={{ alignSelf: "end" }}>
-                <button className="btn btn-primary" type="submit">Simpan Status</button>
+                <PendingSubmitButton pendingText="Menyimpan..." className="btn btn-primary">Simpan Status</PendingSubmitButton>
               </div>
+            </form>
+          </section>
+          <section className="admin-card table-card danger-zone">
+            <div>
+              <h2>Hapus Data Tes</h2>
+              <p>Gunakan hanya untuk data testing. Data akan disembunyikan dari dashboard, daftar pendaftaran, dan perhitungan kuota.</p>
+            </div>
+            <form action={deleteRegistrationAction}>
+              <input type="hidden" name="id" value={registration.id} />
+              <input type="hidden" name="redirect_to" value="/admin/registrations" />
+              <ConfirmSubmitButton
+                className="btn btn-danger"
+                message={`Hapus data tes ${registration.registration_code}? Data tidak akan tampil lagi di dashboard dan daftar pendaftaran.`}
+              >
+                <Trash2 size={18} /> Hapus Data Tes
+              </ConfirmSubmitButton>
             </form>
           </section>
         </>

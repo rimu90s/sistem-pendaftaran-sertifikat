@@ -120,10 +120,11 @@ function DynamicField({ question }: { question: FormQuestion }) {
   const required = question.required ? <span className="required"> *</span> : null;
   const minLength = question.field_key === "employee_number" ? 6 : question.min_length || undefined;
   const maxLength = question.field_key === "employee_number" ? 6 : question.max_length || undefined;
+  const fieldClassName = `field public-field public-field-${fieldClass(question.field_key)} public-field-type-${question.field_type}`;
 
   if (question.field_type === "textarea") {
     return (
-      <div className="field">
+      <div className={fieldClassName}>
         <label htmlFor={question.field_key}>
           {question.label}
           {required}
@@ -135,14 +136,14 @@ function DynamicField({ question }: { question: FormQuestion }) {
           placeholder={question.placeholder || undefined}
           required={question.required}
         />
-        {question.help_text && <span className="help">{question.help_text}</span>}
+        <HelpText value={question.help_text} />
       </div>
     );
   }
 
   if (question.field_type === "select") {
     return (
-      <div className="field">
+      <div className={fieldClassName}>
         <label htmlFor={question.field_key}>
           {question.label}
           {required}
@@ -155,14 +156,14 @@ function DynamicField({ question }: { question: FormQuestion }) {
             </option>
           ))}
         </select>
-        {question.help_text && <span className="help">{question.help_text}</span>}
+        <HelpText value={question.help_text} />
       </div>
     );
   }
 
   if (question.field_type === "radio") {
     return (
-      <fieldset className="field option-field">
+      <fieldset className={`${fieldClassName} option-field`}>
         <legend>
           {question.label}
           {required}
@@ -175,14 +176,14 @@ function DynamicField({ question }: { question: FormQuestion }) {
             </label>
           ))}
         </div>
-        {question.help_text && <span className="help">{question.help_text}</span>}
+        <HelpText value={question.help_text} />
       </fieldset>
     );
   }
 
   if (question.field_type === "checkbox") {
     return (
-      <fieldset className="field option-field">
+      <fieldset className={`${fieldClassName} option-field`}>
         <legend>
           {question.label}
           {required}
@@ -195,13 +196,13 @@ function DynamicField({ question }: { question: FormQuestion }) {
             </label>
           ))}
         </div>
-        {question.help_text && <span className="help">{question.help_text}</span>}
+        <HelpText value={question.help_text} />
       </fieldset>
     );
   }
 
   return (
-    <div className="field">
+    <div className={fieldClassName}>
       <label htmlFor={question.field_key}>
         {question.label}
         {required}
@@ -219,9 +220,18 @@ function DynamicField({ question }: { question: FormQuestion }) {
         pattern={inputPattern(question)}
         title={inputTitle(question)}
       />
-      {question.help_text && <span className="help">{question.help_text}</span>}
+      <HelpText value={question.help_text} />
     </div>
   );
+}
+
+function HelpText({ value }: { value: string | null }) {
+  if (!value) return <span className="help public-help-placeholder" aria-hidden="true">&nbsp;</span>;
+  return <span className="help">{value}</span>;
+}
+
+function fieldClass(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
 }
 
 function inputMode(question: FormQuestion) {
@@ -253,7 +263,7 @@ function inputType(fieldType: FormQuestion["field_type"]) {
 function SubmitButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
   return (
-    <button className="btn btn-primary btn-wide" type="submit" disabled={pending}>
+    <button className="btn btn-primary btn-wide" type="submit" disabled={pending} aria-busy={pending}>
       <CheckCircle2 size={24} />
       {pending ? "Menyimpan pendaftaran..." : label}
     </button>

@@ -151,33 +151,59 @@ export async function updateRegistrationStatusAction(formData: FormData) {
   const id = String(formData.get("id") || "");
   const status = String(formData.get("status") || "");
   const supabase = createSupabaseAdminClient();
-  if (supabase && id && status) {
-    await supabase.from("registrations").update({ status }).eq("id", id);
-  }
+  if (!supabase) redirectWithAdminToast(`/admin/registrations/${id}`, "error", "Konfigurasi Supabase belum tersedia.");
+  if (!id || !status) redirectWithAdminToast("/admin/registrations", "error", "Data status tidak lengkap.");
+  const { error } = await supabase.from("registrations").update({ status }).eq("id", id).is("deleted_at", null);
   revalidatePath("/admin/registrations");
   revalidatePath(`/admin/registrations/${id}`);
+  if (error) redirectWithAdminToast(`/admin/registrations/${id}`, "error", "Status tidak dapat disimpan.");
+  redirectWithAdminToast(`/admin/registrations/${id}`, "notice", "Status pendaftaran berhasil disimpan.");
+}
+
+export async function deleteRegistrationAction(formData: FormData) {
+  await requireAdminRole();
+  const id = String(formData.get("id") || "");
+  const redirectTo = safeAdminRedirect(String(formData.get("redirect_to") || "/admin/registrations"));
+  const supabase = createSupabaseAdminClient();
+  if (!supabase) redirectWithAdminToast(redirectTo, "error", "Konfigurasi Supabase belum tersedia.");
+  if (!id) redirectWithAdminToast(redirectTo, "error", "Data pendaftaran tidak ditemukan.");
+
+  const { error } = await supabase
+    .from("registrations")
+    .update({ status: "CANCELLED", deleted_at: new Date().toISOString() })
+    .eq("id", id)
+    .is("deleted_at", null);
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  revalidatePath("/admin/registrations");
+  revalidatePath(`/admin/registrations/${id}`);
+  if (error) redirectWithAdminToast(redirectTo, "error", "Data tes tidak dapat dihapus.");
+  redirectWithAdminToast(redirectTo, "notice", "Data tes berhasil dihapus dari dashboard dan daftar pendaftaran.");
 }
 
 export async function upsertSettingAction(formData: FormData) {
   await requireAdminRole();
   const supabase = createSupabaseAdminClient();
-  if (!supabase) return;
+  if (!supabase) redirectWithAdminToast("/admin/settings", "error", "Konfigurasi Supabase belum tersedia.");
   const keys = Array.from(new Set(Array.from(formData.keys()).filter((key) => key.startsWith("setting."))));
   for (const key of keys) {
     const settingKey = key.replace("setting.", "");
-    await supabase
+    const { error } = await supabase
       .from("app_settings")
       .update({ value: normalizeSettingValue(settingKey, formData), updated_at: new Date().toISOString() })
       .eq("key", settingKey);
+    if (error) redirectWithAdminToast("/admin/settings", "error", `Pengaturan ${settingKey} tidak dapat disimpan.`);
   }
   revalidatePath("/");
   revalidatePath("/admin/settings");
+  redirectWithAdminToast("/admin/settings", "notice", "Pengaturan berhasil disimpan.");
 }
 
 export async function generateScheduleRangeAction(formData: FormData) {
   await requireAdminRole();
   const supabase = createSupabaseAdminClient();
-  if (!supabase) return;
+  if (!supabase) redirectWithAdminToast("/admin/schedules", "error", "Konfigurasi Supabase belum tersedia.");
 
   const startDate = String(formData.get("start_date") || "");
   const endDate = String(formData.get("end_date") || "");
@@ -192,9 +218,12 @@ export async function generateScheduleRangeAction(formData: FormData) {
   const morningQuota = Number(formData.get("morning_quota") || 15);
   const afternoonQuota = Number(formData.get("afternoon_quota") || 10);
 
-  if (!startDate || !endDate || startDate > endDate || weekdays.length === 0) return;
+  if (!startDate || !endDate || startDate > endDate || weekdays.length === 0) {
+    redirectWithAdminToast("/admin/schedules", "error", "Rentang tanggal dan hari pelayanan wajib diisi dengan benar.");
+  }
 
   const dates = enumerateDates(startDate, endDate).filter((date) => weekdays.includes(date.getDay()));
+  let createdOrUpdated = 0;
   for (const date of dates) {
     const scheduleDate = date.toISOString().slice(0, 10);
     const { data: existing } = await supabase
@@ -205,14 +234,16 @@ export async function generateScheduleRangeAction(formData: FormData) {
 
     let scheduleId = existing?.id as string | undefined;
     if (scheduleId && overwriteExisting) {
-      await supabase
+      const { error } = await supabase
         .from("schedules")
         .update({ status, notes, is_manual_override: true })
         .eq("id", scheduleId);
+      if (error) redirectWithAdminToast("/admin/schedules", "error", "Sebagian jadwal tidak dapat diperbarui.");
+      createdOrUpdated += 1;
     }
 
     if (!scheduleId) {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("schedules")
         .insert({
           schedule_date: scheduleDate,
@@ -222,11 +253,13 @@ export async function generateScheduleRangeAction(formData: FormData) {
         })
         .select("id")
         .single();
+      if (error) redirectWithAdminToast("/admin/schedules", "error", "Sebagian jadwal tidak dapat dibuat.");
       scheduleId = data?.id;
+      createdOrUpdated += 1;
     }
 
     if (scheduleId && (!existing || overwriteExisting)) {
-      await supabase.from("service_slots").upsert(
+      const { error } = await supabase.from("service_slots").upsert(
         [
           {
             schedule_id: scheduleId,
@@ -249,17 +282,19 @@ export async function generateScheduleRangeAction(formData: FormData) {
         ],
         { onConflict: "schedule_id,slot_code" },
       );
+      if (error) redirectWithAdminToast("/admin/schedules", "error", "Slot pelayanan tidak dapat disimpan.");
     }
   }
 
   revalidatePath("/admin/schedules");
   revalidatePath("/");
+  redirectWithAdminToast("/admin/schedules", "notice", `${createdOrUpdated} jadwal berhasil disimpan.`);
 }
 
 export async function saveScheduleAction(formData: FormData) {
   await requireAdminRole();
   const supabase = createSupabaseAdminClient();
-  if (!supabase) return;
+  if (!supabase) redirectWithAdminToast("/admin/schedules", "error", "Konfigurasi Supabase belum tersedia.");
   const id = String(formData.get("id") || "");
   const schedule = {
     schedule_date: String(formData.get("schedule_date") || ""),
@@ -268,11 +303,13 @@ export async function saveScheduleAction(formData: FormData) {
     is_manual_override: true,
   };
   if (id) {
-    await supabase.from("schedules").update(schedule).eq("id", id);
+    const { error } = await supabase.from("schedules").update(schedule).eq("id", id);
+    if (error) redirectWithAdminToast("/admin/schedules", "error", "Jadwal tidak dapat diperbarui.");
   } else {
-    const { data } = await supabase.from("schedules").insert(schedule).select("id").single();
+    const { data, error } = await supabase.from("schedules").insert(schedule).select("id").single();
+    if (error) redirectWithAdminToast("/admin/schedules", "error", "Jadwal tidak dapat dibuat.");
     if (data?.id) {
-      await supabase.from("service_slots").insert([
+      const { error: slotError } = await supabase.from("service_slots").insert([
         {
           schedule_id: data.id,
           slot_code: "MORNING",
@@ -290,15 +327,18 @@ export async function saveScheduleAction(formData: FormData) {
           quota: Number(formData.get("afternoon_quota") || 10),
         },
       ]);
+      if (slotError) redirectWithAdminToast("/admin/schedules", "error", "Slot jadwal tidak dapat dibuat.");
     }
   }
   revalidatePath("/admin/schedules");
+  revalidatePath("/");
+  redirectWithAdminToast("/admin/schedules", "notice", "Jadwal berhasil disimpan.");
 }
 
 export async function saveContentItemAction(formData: FormData) {
   await requireAdminRole();
   const supabase = createSupabaseAdminClient();
-  if (!supabase) return;
+  if (!supabase) redirectWithAdminToast("/admin/content", "error", "Konfigurasi Supabase belum tersedia.");
   const id = String(formData.get("id") || "");
   const parentId = String(formData.get("parent_id") || "") || null;
   const item = {
@@ -308,19 +348,22 @@ export async function saveContentItemAction(formData: FormData) {
     sort_order: Number(formData.get("sort_order") || 1),
     is_active: formData.get("is_active") === "on",
   };
-  if (id) await supabase.from("content_items").update(item).eq("id", id);
-  else await supabase.from("content_items").insert(item);
+  const { error } = id
+    ? await supabase.from("content_items").update(item).eq("id", id)
+    : await supabase.from("content_items").insert(item);
   revalidatePath("/admin/content");
   revalidatePath("/");
+  if (error) redirectWithAdminToast("/admin/content", "error", "Ketentuan tidak dapat disimpan.");
+  redirectWithAdminToast("/admin/content", "notice", "Ketentuan berhasil disimpan.");
 }
 
 export async function setContentItemActiveAction(formData: FormData) {
   await requireAdminRole();
   const supabase = createSupabaseAdminClient();
-  if (!supabase) return;
+  if (!supabase) redirectWithAdminToast("/admin/content", "error", "Konfigurasi Supabase belum tersedia.");
   const id = String(formData.get("id") || "");
-  if (!id) return;
-  await supabase
+  if (!id) redirectWithAdminToast("/admin/content", "error", "Data ketentuan tidak ditemukan.");
+  const { error } = await supabase
     .from("content_items")
     .update({
       is_active: formData.get("is_active") === "true",
@@ -329,12 +372,14 @@ export async function setContentItemActiveAction(formData: FormData) {
     .eq("id", id);
   revalidatePath("/admin/content");
   revalidatePath("/");
+  if (error) redirectWithAdminToast("/admin/content", "error", "Status ketentuan tidak dapat disimpan.");
+  redirectWithAdminToast("/admin/content", "notice", "Status ketentuan berhasil disimpan.");
 }
 
 export async function saveQuestionAction(formData: FormData) {
   await requireAdminRole();
   const supabase = createSupabaseAdminClient();
-  if (!supabase) return;
+  if (!supabase) redirectWithAdminToast("/admin/content?tab=questions", "error", "Konfigurasi Supabase belum tersedia.");
   const id = String(formData.get("id") || "");
   const { data: existingQuestion } = id
     ? await supabase
@@ -373,9 +418,11 @@ export async function saveQuestionAction(formData: FormData) {
   }
   let questionId = id;
   if (id) {
-    await supabase.from("form_questions").update(question).eq("id", id);
+    const { error } = await supabase.from("form_questions").update(question).eq("id", id);
+    if (error) redirectWithAdminToast("/admin/content?tab=questions", "error", "Pertanyaan tidak dapat diperbarui.");
   } else {
-    const { data } = await supabase.from("form_questions").insert(question).select("id").single();
+    const { data, error } = await supabase.from("form_questions").insert(question).select("id").single();
+    if (error) redirectWithAdminToast("/admin/content?tab=questions", "error", "Pertanyaan tidak dapat dibuat.");
     questionId = data?.id || "";
   }
 
@@ -384,14 +431,15 @@ export async function saveQuestionAction(formData: FormData) {
   }
   revalidatePath("/admin/content");
   revalidatePath("/");
+  redirectWithAdminToast("/admin/content?tab=questions", "notice", "Pertanyaan form berhasil disimpan.");
 }
 
 export async function setQuestionActiveAction(formData: FormData) {
   await requireAdminRole();
   const supabase = createSupabaseAdminClient();
-  if (!supabase) return;
+  if (!supabase) redirectWithAdminToast("/admin/content?tab=questions", "error", "Konfigurasi Supabase belum tersedia.");
   const id = String(formData.get("id") || "");
-  if (!id) return;
+  if (!id) redirectWithAdminToast("/admin/content?tab=questions", "error", "Data pertanyaan tidak ditemukan.");
 
   const { data: question } = await supabase
     .from("form_questions")
@@ -400,10 +448,10 @@ export async function setQuestionActiveAction(formData: FormData) {
     .maybeSingle();
   if (question?.is_system || CRITICAL_FORM_FIELD_KEYS.includes(String(question?.field_key || ""))) {
     revalidatePath("/admin/content");
-    return;
+    redirectWithAdminToast("/admin/content?tab=questions", "error", "Field sistem tidak boleh dinonaktifkan.");
   }
 
-  await supabase
+  const { error } = await supabase
     .from("form_questions")
     .update({
       is_active: formData.get("is_active") === "true",
@@ -412,26 +460,31 @@ export async function setQuestionActiveAction(formData: FormData) {
     .eq("id", id);
   revalidatePath("/admin/content");
   revalidatePath("/");
+  if (error) redirectWithAdminToast("/admin/content?tab=questions", "error", "Status pertanyaan tidak dapat disimpan.");
+  redirectWithAdminToast("/admin/content?tab=questions", "notice", "Status pertanyaan berhasil disimpan.");
 }
 
 export async function createAdminUserAction(formData: FormData) {
   await requireAdminRole();
   const supabase = createSupabaseAdminClient();
-  if (!supabase) return;
+  if (!supabase) redirectWithAdminToast("/admin/users", "error", "Konfigurasi Supabase belum tersedia.");
   const email = String(formData.get("email") || "");
   const fullName = String(formData.get("full_name") || "");
   const role = String(formData.get("role") || "VIEWER");
   const redirectTo = `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/admin/reset-password`;
-  const { data } = await supabase.auth.admin.inviteUserByEmail(email, { redirectTo });
+  const { data, error } = await supabase.auth.admin.inviteUserByEmail(email, { redirectTo });
+  if (error) redirectWithAdminToast("/admin/users", "error", "Undangan admin tidak dapat dikirim.");
   if (data.user) {
-    await supabase.from("profiles").upsert({
+    const { error: profileError } = await supabase.from("profiles").upsert({
       id: data.user.id,
       full_name: fullName,
       role,
       is_active: true,
     });
+    if (profileError) redirectWithAdminToast("/admin/users", "error", "Profil admin tidak dapat disimpan.");
   }
   revalidatePath("/admin/users");
+  redirectWithAdminToast("/admin/users", "notice", "Undangan admin berhasil dikirim.");
 }
 
 export async function uploadLogoAction(
@@ -483,6 +536,19 @@ function friendlyRegistrationError(message: string) {
   if (message.includes("registration_closed")) return "Pendaftaran sudah ditutup.";
   if (message.includes("invalid_employee_number")) return "Nomor pegawai wajib diisi tepat 6 digit angka.";
   return "Terjadi kendala saat menyimpan pendaftaran. Silakan coba kembali.";
+}
+
+function redirectWithAdminToast(path: string, type: "notice" | "error", message: string): never {
+  const [basePath, rawQuery = ""] = path.split("?");
+  const params = new URLSearchParams(rawQuery);
+  params.set(type, message);
+  redirect(`${basePath}?${params.toString()}`);
+}
+
+function safeAdminRedirect(value: string) {
+  if (!value.startsWith("/admin")) return "/admin/registrations";
+  if (value.startsWith("//") || value.includes("://")) return "/admin/registrations";
+  return value;
 }
 
 function optionalNumber(value: FormDataEntryValue | null) {

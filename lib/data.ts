@@ -116,6 +116,7 @@ export async function getSchedules({ includeInactive = false } = {}): Promise<Sc
             .select("schedule_id,service_slot_id,status")
             .in("schedule_id", scheduleIds)
             .in("status", ["REGISTERED", "COMPLETED", "NO_SHOW"])
+            .is("deleted_at", null)
         ).data || [];
 
   const result = data.map((schedule) => {
@@ -176,6 +177,7 @@ export async function getRegistrationByCode(code: string): Promise<RegistrationD
       "*,schedules(schedule_date),service_slots(label,start_time,end_time),registration_answers(id,field_key,answer_value,form_questions(label))",
     )
     .eq("registration_code", code)
+    .is("deleted_at", null)
     .maybeSingle();
   if (error || !data) return null;
   return data as RegistrationDetail;
@@ -206,6 +208,7 @@ export async function getRegistrations({
     .select("*,schedules(schedule_date),service_slots(label,start_time,end_time)", {
       count: "exact",
     })
+    .is("deleted_at", null)
     .order("registered_at", { ascending: false })
     .range((page - 1) * limit, page * limit - 1);
 
@@ -234,6 +237,7 @@ export async function getRegistrationById(id: string): Promise<RegistrationDetai
       "*,schedules(schedule_date),service_slots(label,start_time,end_time),registration_answers(id,field_key,answer_value,form_questions(label))",
     )
     .eq("id", id)
+    .is("deleted_at", null)
     .maybeSingle();
   if (error || !data) return null;
   return data as RegistrationDetail;

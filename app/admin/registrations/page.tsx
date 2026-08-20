@@ -1,5 +1,8 @@
 import Link from "next/link";
+import { Trash2 } from "lucide-react";
+import { deleteRegistrationAction } from "@/app/actions";
 import { AdminPage } from "@/components/admin/AdminPage";
+import { ConfirmSubmitButton } from "@/components/ui/ConfirmSubmitButton";
 import { PendingSubmitButton } from "@/components/ui/PendingSubmitButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { getRegistrations } from "@/lib/data";
@@ -75,7 +78,18 @@ export default async function RegistrationsPage({
                       <td>{registration.schedules?.schedule_date ? formatDateShort(registration.schedules.schedule_date) : "-"}</td>
                       <td>{registration.service_slots?.label || "-"}</td>
                       <td><StatusBadge status={registration.status} /></td>
-                      <td><Link href={`/admin/registrations/${registration.id}`}>Detail</Link></td>
+                      <td>
+                        <div className="table-actions">
+                          <Link href={`/admin/registrations/${registration.id}`}>Detail</Link>
+                          <form action={deleteRegistrationAction}>
+                            <input type="hidden" name="id" value={registration.id} />
+                            <input type="hidden" name="redirect_to" value={pageHref(params, page)} />
+                            <ConfirmSubmitButton message={`Hapus data tes ${registration.registration_code}? Data tidak akan tampil lagi di dashboard dan daftar pendaftaran.`}>
+                              <Trash2 size={16} /> Hapus
+                            </ConfirmSubmitButton>
+                          </form>
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

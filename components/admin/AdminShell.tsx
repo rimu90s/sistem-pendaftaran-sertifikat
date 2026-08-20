@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions";
+import { AdminToast } from "@/components/admin/AdminToast";
 import { Brand } from "@/components/ui/Brand";
 import type { AppSettings } from "@/types/app";
 
@@ -66,6 +67,7 @@ export function AdminShell({
             </button>
           </form>
         </div>
+        <AdminToast />
         {children}
       </main>
     </div>

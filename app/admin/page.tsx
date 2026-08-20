@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { CalendarCheck, CalendarX, UserRound, UsersRound } from "lucide-react";
+import { CalendarCheck, CalendarX, Trash2, UserRound, UsersRound } from "lucide-react";
+import { deleteRegistrationAction } from "@/app/actions";
 import { AdminPage } from "@/components/admin/AdminPage";
 import { StatCard } from "@/components/admin/StatCard";
+import { ConfirmSubmitButton } from "@/components/ui/ConfirmSubmitButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { getDashboardData, getSettings } from "@/lib/data";
 import { formatDateShort, getScheduleAvailability } from "@/lib/format";
@@ -85,6 +87,7 @@ export default async function DashboardPage() {
                 <th>Nomor Pegawai</th>
                 <th>Tanggal Pengambilan</th>
                 <th>Status</th>
+                <th>Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -95,6 +98,15 @@ export default async function DashboardPage() {
                   <td>{registration.employee_number}</td>
                   <td>{registration.schedules?.schedule_date ? formatDateShort(registration.schedules.schedule_date) : "-"}</td>
                   <td><StatusBadge status={registration.status} /></td>
+                  <td>
+                    <form action={deleteRegistrationAction}>
+                      <input type="hidden" name="id" value={registration.id} />
+                      <input type="hidden" name="redirect_to" value="/admin" />
+                      <ConfirmSubmitButton message={`Hapus data tes ${registration.registration_code}? Data tidak akan tampil lagi di dashboard dan daftar pendaftaran.`}>
+                        <Trash2 size={16} /> Hapus
+                      </ConfirmSubmitButton>
+                    </form>
+                  </td>
                 </tr>
               ))}
             </tbody>
