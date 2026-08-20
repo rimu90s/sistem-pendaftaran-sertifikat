@@ -31,6 +31,7 @@
     "eslint": "latest",
     "eslint-config-next": "latest",
     "read-excel-file": "^9.3.10",
+    "supabase": "^2.115.0",
     "typescript": "latest"
   }
 }
