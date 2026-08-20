@@ -7,7 +7,8 @@ import { getDashboardData, getSettings } from "@/lib/data";
 import { formatDateShort, getScheduleAvailability } from "@/lib/format";
 
 export default async function DashboardPage() {
-  const [dashboard, settings] = await Promise.all([getDashboardData(), getSettings()]);
+  const settings = await getSettings();
+  const dashboard = await getDashboardData(settings);
   return (
     <AdminPage>
       <div className="admin-title">
@@ -28,41 +29,43 @@ export default async function DashboardPage() {
             <p>Kondisi kuota pengambilan sertifikat per tanggal.</p>
           </div>
         </div>
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Tanggal</th>
-              <th>Terdaftar</th>
-              <th>Kuota</th>
-              <th>Sisa</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {dashboard.schedules.map((schedule) => {
-              const state = getScheduleAvailability(
-                schedule.registered_count,
-                schedule.quota,
-                settings.near_full_threshold_percent,
-                schedule.status === "ACTIVE",
-              );
-              return (
-                <tr key={schedule.id}>
-                  <td>{formatDateShort(schedule.schedule_date)}</td>
-                  <td>{schedule.registered_count}</td>
-                  <td>{schedule.quota}</td>
-                  <td>{Math.max(schedule.quota - schedule.registered_count, 0)}</td>
-                  <td>
-                    <StatusBadge
-                      status={state === "full" ? "Penuh" : state === "near-full" ? "Hampir Penuh" : state === "disabled" ? "Nonaktif" : "Tersedia"}
-                      tone={state === "full" ? "full" : state === "near-full" ? "near" : state === "disabled" ? "INACTIVE" : undefined}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Terdaftar</th>
+                <th>Kuota</th>
+                <th>Sisa</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dashboard.schedules.map((schedule) => {
+                const state = getScheduleAvailability(
+                  schedule.registered_count,
+                  schedule.quota,
+                  settings.near_full_threshold_percent,
+                  schedule.status === "ACTIVE",
+                );
+                return (
+                  <tr key={schedule.id}>
+                    <td>{formatDateShort(schedule.schedule_date)}</td>
+                    <td>{schedule.registered_count}</td>
+                    <td>{schedule.quota}</td>
+                    <td>{Math.max(schedule.quota - schedule.registered_count, 0)}</td>
+                    <td>
+                      <StatusBadge
+                        status={state === "full" ? "Penuh" : state === "near-full" ? "Hampir Penuh" : state === "disabled" ? "Nonaktif" : "Tersedia"}
+                        tone={state === "full" ? "full" : state === "near-full" ? "near" : state === "disabled" ? "INACTIVE" : undefined}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section className="admin-card table-card">
@@ -73,28 +76,30 @@ export default async function DashboardPage() {
           </div>
           <Link href="/admin/registrations">Lihat Semua</Link>
         </div>
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>No. Pendaftaran</th>
-              <th>Nama</th>
-              <th>Nomor Pegawai</th>
-              <th>Tanggal Pengambilan</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {dashboard.latestRegistrations.map((registration) => (
-              <tr key={registration.id}>
-                <td>{registration.registration_code}</td>
-                <td>{registration.full_name}</td>
-                <td>{registration.employee_number}</td>
-                <td>{registration.schedules?.schedule_date ? formatDateShort(registration.schedules.schedule_date) : "-"}</td>
-                <td><StatusBadge status={registration.status} /></td>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>No. Pendaftaran</th>
+                <th>Nama</th>
+                <th>Nomor Pegawai</th>
+                <th>Tanggal Pengambilan</th>
+                <th>Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {dashboard.latestRegistrations.map((registration) => (
+                <tr key={registration.id}>
+                  <td>{registration.registration_code}</td>
+                  <td>{registration.full_name}</td>
+                  <td>{registration.employee_number}</td>
+                  <td>{registration.schedules?.schedule_date ? formatDateShort(registration.schedules.schedule_date) : "-"}</td>
+                  <td><StatusBadge status={registration.status} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
       <div className="alert">Periode pendaftaran aktif sampai {formatDateShort(settings.registration_close_at)}.</div>
     </AdminPage>

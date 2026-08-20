@@ -1,6 +1,7 @@
 import { CalendarDays, Info, Plus, RotateCcw } from "lucide-react";
 import { generateScheduleRangeAction, saveScheduleAction } from "@/app/actions";
 import { AdminPage } from "@/components/admin/AdminPage";
+import { PendingSubmitButton } from "@/components/ui/PendingSubmitButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { getSchedules, getSettings } from "@/lib/data";
 import { formatDateShort, formatTimeRange, getScheduleAvailability } from "@/lib/format";
@@ -39,13 +40,13 @@ export default async function SchedulesPage() {
         <div className="ops-summary-item">
           <span>Pagi</span>
           <strong>
-            {settings.morning_quota} peserta · {formatTimeRange(settings.morning_start_time, settings.morning_end_time)}
+            {settings.morning_quota} peserta - {formatTimeRange(settings.morning_start_time, settings.morning_end_time)}
           </strong>
         </div>
         <div className="ops-summary-item">
           <span>Siang</span>
           <strong>
-            {settings.afternoon_quota} peserta · {formatTimeRange(settings.afternoon_start_time, settings.afternoon_end_time)}
+            {settings.afternoon_quota} peserta - {formatTimeRange(settings.afternoon_start_time, settings.afternoon_end_time)}
           </strong>
         </div>
       </div>
@@ -133,9 +134,9 @@ export default async function SchedulesPage() {
           </div>
 
           <div className="action-row">
-            <button className="btn btn-primary" type="submit">
+            <PendingSubmitButton pendingText="Membuat jadwal..." className="btn btn-primary">
               <Plus size={18} /> Buat Jadwal dari Rentang
-            </button>
+            </PendingSubmitButton>
             <div className="inline-help">
               <Info size={18} /> Jadwal yang sudah memiliki pendaftar sebaiknya dinonaktifkan, bukan dihapus.
             </div>
@@ -161,9 +162,9 @@ export default async function SchedulesPage() {
           <input type="hidden" name="afternoon_start_time" value={timeValue(settings.afternoon_start_time)} />
           <input type="hidden" name="afternoon_end_time" value={timeValue(settings.afternoon_end_time)} />
           <input type="hidden" name="status" value="ACTIVE" />
-          <button className="btn btn-secondary" type="submit">
+          <PendingSubmitButton pendingText="Menambahkan..." className="btn btn-secondary">
             <Plus size={18} /> Tambah Tanggal
-          </button>
+          </PendingSubmitButton>
         </form>
       </section>
 

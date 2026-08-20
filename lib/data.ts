@@ -107,11 +107,16 @@ export async function getSchedules({ includeInactive = false } = {}): Promise<Sc
   if (error || !data) return fallbackSchedules;
 
   const scheduleIds = data.map((schedule) => schedule.id);
-  const { data: counts } = await supabase
-    .from("registrations")
-    .select("schedule_id,service_slot_id,status")
-    .in("schedule_id", scheduleIds)
-    .in("status", ["REGISTERED", "COMPLETED", "NO_SHOW"]);
+  const counts =
+    scheduleIds.length === 0
+      ? []
+      : (
+          await supabase
+            .from("registrations")
+            .select("schedule_id,service_slot_id,status")
+            .in("schedule_id", scheduleIds)
+            .in("status", ["REGISTERED", "COMPLETED", "NO_SHOW"])
+        ).data || [];
 
   const result = data.map((schedule) => {
     const slotCounts = new Map<string, number>();
@@ -234,15 +239,17 @@ export async function getRegistrationById(id: string): Promise<RegistrationDetai
   return data as RegistrationDetail;
 }
 
-export async function getDashboardData(): Promise<DashboardData> {
+export async function getDashboardData(settingsOverride?: AppSettings): Promise<DashboardData> {
   noStore();
-  const schedules = await getSchedules({ includeInactive: true });
-  const registrations = await getRegistrations({ limit: 5 });
+  const [schedules, registrations, settings] = await Promise.all([
+    getSchedules({ includeInactive: true }),
+    getRegistrations({ limit: 5 }),
+    settingsOverride ? Promise.resolve(settingsOverride) : getSettings(),
+  ]);
   const today = new Date().toISOString().slice(0, 10);
   const todayRegistrations = registrations.data.filter((registration) =>
     registration.registered_at.startsWith(today),
   ).length;
-  const settings = await getSettings();
 
   return {
     totalRegistrations: registrations.count || registrations.data.length,

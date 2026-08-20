@@ -7,6 +7,7 @@ import {
 } from "@/app/actions";
 import { EditDialog } from "@/components/admin/EditDialog";
 import { AdminPage } from "@/components/admin/AdminPage";
+import { PendingSubmitButton } from "@/components/ui/PendingSubmitButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { getQuestions, getTerms } from "@/lib/data";
 import type { ContentItem, FormQuestion } from "@/types/app";
@@ -65,7 +66,7 @@ export default async function ContentPage({
                 </div>
               </div>
               <label><input type="checkbox" name="is_active" defaultChecked /> Aktif</label>
-              <button className="btn btn-primary" type="submit">Simpan Ketentuan</button>
+              <PendingSubmitButton pendingText="Menyimpan..." className="btn btn-primary">Simpan Ketentuan</PendingSubmitButton>
             </form>
           </section>
           <TermsTable terms={terms} />
@@ -107,7 +108,7 @@ export default async function ContentPage({
                 <label><input type="checkbox" name="required" /> Wajib</label>
                 <label><input type="checkbox" name="is_active" defaultChecked /> Aktif</label>
               </div>
-              <button className="btn btn-primary" type="submit">Simpan Pertanyaan</button>
+              <PendingSubmitButton pendingText="Menyimpan..." className="btn btn-primary">Simpan Pertanyaan</PendingSubmitButton>
             </form>
           </section>
           <QuestionsTable questions={questions} />
@@ -268,7 +269,7 @@ function EditTermDialog({
                 <span>Aktif</span>
               </label>
             </div>
-            <button className="btn btn-primary" type="submit"><Save size={18} /> Simpan Perubahan</button>
+            <PendingSubmitButton pendingText="Menyimpan..." className="btn btn-primary"><Save size={18} /> Simpan Perubahan</PendingSubmitButton>
       </form>
     </EditDialog>
   );
@@ -334,7 +335,7 @@ function EditQuestionDialog({
               <label><input type="checkbox" name="required" defaultChecked={question.required} disabled={isCritical} /> Wajib</label>
               <label><input type="checkbox" name="is_active" defaultChecked={question.is_active} disabled={isCritical} /> Aktif</label>
             </div>
-            <button className="btn btn-primary" type="submit"><Save size={18} /> Simpan Perubahan</button>
+            <PendingSubmitButton pendingText="Menyimpan..." className="btn btn-primary"><Save size={18} /> Simpan Perubahan</PendingSubmitButton>
       </form>
     </EditDialog>
   );

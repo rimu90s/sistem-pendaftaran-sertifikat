@@ -2,6 +2,7 @@ import { CalendarClock, Clock, FileText, Save, Settings2, ToggleLeft } from "luc
 import { upsertSettingAction } from "@/app/actions";
 import { LogoUploadForm } from "@/components/admin/LogoUploadForm";
 import { AdminPage } from "@/components/admin/AdminPage";
+import { PendingSubmitButton } from "@/components/ui/PendingSubmitButton";
 import { getSettings } from "@/lib/data";
 import { formatTimeRange } from "@/lib/format";
 
@@ -39,7 +40,7 @@ export default async function SettingsPage() {
         <div className="ops-summary-item">
           <span>Jam Pelayanan</span>
           <strong>
-            {formatTimeRange(settings.morning_start_time, settings.morning_end_time)} · {formatTimeRange(settings.afternoon_start_time, settings.afternoon_end_time)}
+            {formatTimeRange(settings.morning_start_time, settings.morning_end_time)} - {formatTimeRange(settings.afternoon_start_time, settings.afternoon_end_time)}
           </strong>
         </div>
       </div>
@@ -170,7 +171,7 @@ export default async function SettingsPage() {
 
         <div className="sticky-save">
           <span>Periksa kembali tanggal, jam, dan kuota sebelum menyimpan.</span>
-          <button className="btn btn-primary" type="submit"><Save size={18} /> Simpan Pengaturan</button>
+          <PendingSubmitButton pendingText="Menyimpan..." className="btn btn-primary"><Save size={18} /> Simpan Pengaturan</PendingSubmitButton>
         </div>
       </form>
 

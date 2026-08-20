@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AdminPage } from "@/components/admin/AdminPage";
+import { PendingSubmitButton } from "@/components/ui/PendingSubmitButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { getRegistrations } from "@/lib/data";
 import { displayPhone, formatDateShort } from "@/lib/format";
@@ -39,7 +40,7 @@ export default async function RegistrationsPage({
           <option value="CANCELLED">Dibatalkan</option>
           <option value="NO_SHOW">Tidak Hadir</option>
         </select>
-        <button className="btn btn-primary" type="submit">Terapkan Filter</button>
+        <PendingSubmitButton pendingText="Memfilter..." className="btn btn-primary">Terapkan Filter</PendingSubmitButton>
         <Link className="btn btn-link" href="/admin/registrations">Reset</Link>
       </form>
       <div className="table-result-summary">
