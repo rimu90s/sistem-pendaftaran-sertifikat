@@ -533,6 +533,44 @@ button:disabled {
   height: 34px;
 }
 
+.public-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(15, 23, 42, 0.24);
+}
+
+.public-modal {
+  width: min(520px, 100%);
+  padding: 28px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.2);
+}
+
+.public-modal h3 {
+  margin: 0 0 10px;
+  color: var(--blue);
+  font-size: 24px;
+}
+
+.public-modal p {
+  margin: 0;
+  color: #253044;
+}
+
+.public-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

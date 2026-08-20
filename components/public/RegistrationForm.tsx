@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, type FormEvent } from "react";
+import { useActionState, useRef, useState, type FormEvent } from "react";
 import { useFormStatus } from "react-dom";
 import { CheckCircle2, ClipboardPenLine } from "lucide-react";
 import { submitRegistrationAction, type ActionState } from "@/app/actions";
@@ -20,13 +20,16 @@ export function RegistrationForm({
 }) {
   const [state, action] = useActionState(submitRegistrationAction, initialState);
   const [clientError, setClientError] = useState("");
+  const [hideDuplicatePrompt, setHideDuplicatePrompt] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const changeExistingRef = useRef<HTMLInputElement>(null);
 
   function guardSubmit(event: FormEvent<HTMLFormElement>) {
     const formData = new FormData(event.currentTarget);
     const employeeNumber = String(formData.get("answers.employee_number") || "").trim();
-    if (!/^\d{1,6}$/.test(employeeNumber)) {
+    if (!/^\d{6}$/.test(employeeNumber)) {
       event.preventDefault();
-      setClientError("Nomor pegawai wajib diisi maksimal 6 digit angka.");
+      setClientError("Nomor pegawai wajib diisi tepat 6 digit angka.");
       return;
     }
     if (!formData.get("schedule_id") || !formData.get("service_slot_id")) {
@@ -39,6 +42,20 @@ export function RegistrationForm({
       setClientError("Centang pernyataan kebenaran data sebelum mengirim pendaftaran.");
       return;
     }
+    setHideDuplicatePrompt(false);
+    setClientError("");
+  }
+
+  function submitScheduleChange() {
+    if (changeExistingRef.current) changeExistingRef.current.value = "true";
+    setHideDuplicatePrompt(true);
+    setClientError("");
+    requestAnimationFrame(() => formRef.current?.requestSubmit());
+  }
+
+  function cancelScheduleChange() {
+    if (changeExistingRef.current) changeExistingRef.current.value = "false";
+    setHideDuplicatePrompt(true);
     setClientError("");
   }
 
@@ -51,8 +68,9 @@ export function RegistrationForm({
         </div>
       </div>
       {clientError && <div className="alert error">{clientError}</div>}
-      {!state.ok && state.message && <div className="alert error">{state.message}</div>}
-      <form action={action} className="form-grid" onSubmit={guardSubmit}>
+      {!state.ok && state.message && !state.duplicateRegistration && <div className="alert error">{state.message}</div>}
+      <form action={action} className="form-grid" onSubmit={guardSubmit} ref={formRef}>
+        <input ref={changeExistingRef} type="hidden" name="change_existing" defaultValue="false" />
         <div className="public-form-section">
           <div className="section-kicker">Data Peserta</div>
           <div className="public-question-grid">
@@ -77,6 +95,22 @@ export function RegistrationForm({
 
         <SubmitButton label={settings.submit_button_text} />
       </form>
+      {state.duplicateRegistration && !hideDuplicatePrompt && (
+        <div className="public-modal-backdrop" role="presentation">
+          <div className="public-modal" role="dialog" aria-modal="true" aria-label="Nomor pegawai sudah terdaftar">
+            <h3>Nomor pegawai sudah terdaftar</h3>
+            <p>{state.message}</p>
+            <div className="public-modal-actions">
+              <button className="btn btn-secondary" type="button" onClick={cancelScheduleChange}>
+                Tidak
+              </button>
+              <button className="btn btn-primary" type="button" onClick={submitScheduleChange}>
+                Ya, ubah jadwal
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -84,6 +118,7 @@ export function RegistrationForm({
 function DynamicField({ question }: { question: FormQuestion }) {
   const name = `answers.${question.field_key}`;
   const required = question.required ? <span className="required"> *</span> : null;
+  const minLength = question.field_key === "employee_number" ? 6 : question.min_length || undefined;
   const maxLength = question.field_key === "employee_number" ? 6 : question.max_length || undefined;
 
   if (question.field_type === "textarea") {
@@ -178,7 +213,7 @@ function DynamicField({ question }: { question: FormQuestion }) {
         type={inputType(question.field_type)}
         placeholder={question.placeholder || undefined}
         required={question.required}
-        minLength={question.min_length || undefined}
+        minLength={minLength}
         maxLength={maxLength}
         inputMode={inputMode(question)}
         pattern={inputPattern(question)}
@@ -197,13 +232,13 @@ function inputMode(question: FormQuestion) {
 }
 
 function inputPattern(question: FormQuestion) {
-  if (question.field_key === "employee_number") return "\\d{1,6}";
+  if (question.field_key === "employee_number") return "\\d{6}";
   if (question.validation_type === "numeric") return "\\d*";
   return undefined;
 }
 
 function inputTitle(question: FormQuestion) {
-  if (question.field_key === "employee_number") return "Nomor pegawai maksimal 6 digit angka.";
+  if (question.field_key === "employee_number") return "Nomor pegawai wajib diisi tepat 6 digit angka.";
   return question.validation_message || undefined;
 }
 

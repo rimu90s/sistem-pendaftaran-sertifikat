@@ -28,8 +28,8 @@ export function buildDynamicRegistrationSchema(questions: FormQuestion[]) {
     }
 
     if (question.validation_type === "employee_number") {
-      schema = schema.refine((value: string) => value === "" || /^\d{1,6}$/.test(value), {
-        message: question.validation_message || "Nomor pegawai maksimal 6 digit angka.",
+      schema = schema.refine((value: string) => value === "" || /^\d{6}$/.test(value), {
+        message: question.validation_message || "Nomor pegawai wajib diisi tepat 6 digit angka.",
       });
     }
 

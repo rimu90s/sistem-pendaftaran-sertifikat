@@ -7,9 +7,11 @@ import {
   endOfMonth,
   endOfWeek,
   format,
+  isBefore,
   isSameMonth,
   isSameDay,
   parseISO,
+  startOfDay,
   startOfMonth,
   startOfWeek,
   subMonths,
@@ -26,7 +28,8 @@ export function ScheduleCalendar({
   schedules: ScheduleWithSlots[];
   settings: AppSettings;
 }) {
-  const firstSchedule = schedules.find((schedule) => schedule.status === "ACTIVE");
+  const today = startOfDay(new Date());
+  const firstSchedule = schedules.find((schedule) => isScheduleSelectable(schedule, settings.near_full_threshold_percent, today));
   const [month, setMonth] = useState(firstSchedule ? parseISO(firstSchedule.schedule_date) : new Date());
   const [selectedScheduleId, setSelectedScheduleId] = useState(firstSchedule?.id || "");
   const selectedSchedule = schedules.find((schedule) => schedule.id === selectedScheduleId) || null;
@@ -39,13 +42,7 @@ export function ScheduleCalendar({
   }, [month]);
 
   function selectSchedule(schedule: ScheduleWithSlots) {
-    const state = getScheduleAvailability(
-      schedule.registered_count,
-      schedule.quota,
-      settings.near_full_threshold_percent,
-      schedule.status === "ACTIVE",
-    );
-    if (state === "disabled" || state === "full") return;
+    if (!isScheduleSelectable(schedule, settings.near_full_threshold_percent, today)) return;
     setSelectedScheduleId(schedule.id);
     const firstOpenSlot = schedule.slots.find((slot) => slot.is_active && slot.registered_count < slot.quota);
     setSelectedSlotId(firstOpenSlot?.id || "");
@@ -88,12 +85,13 @@ export function ScheduleCalendar({
             ))}
             {days.map((day) => {
               const schedule = schedules.find((item) => isSameDay(parseISO(item.schedule_date), day));
+              const pastDate = isBefore(startOfDay(day), today);
               const state = schedule
                 ? getScheduleAvailability(
                     schedule.registered_count,
                     schedule.quota,
                     settings.near_full_threshold_percent,
-                    schedule.status === "ACTIVE",
+                    schedule.status === "ACTIVE" && !pastDate,
                   )
                 : "disabled";
               const selected = schedule?.id === selectedScheduleId;
@@ -104,8 +102,8 @@ export function ScheduleCalendar({
                     selected ? "selected" : ""
                   }`}
                   type="button"
-                  disabled={!schedule || state === "disabled" || state === "full"}
-                  onClick={() => schedule && selectSchedule(schedule)}
+                  disabled={!schedule || pastDate || state === "disabled" || state === "full"}
+                  onClick={() => schedule && !pastDate && selectSchedule(schedule)}
                   aria-label={`${format(day, "d MMMM yyyy", { locale: id })} ${state}`}
                 >
                   {format(day, "d")}
@@ -181,4 +179,20 @@ export function ScheduleCalendar({
       </div>
     </div>
   );
+}
+
+function isScheduleSelectable(
+  schedule: ScheduleWithSlots,
+  nearFullThresholdPercent: number,
+  today: Date,
+) {
+  const scheduleDate = startOfDay(parseISO(schedule.schedule_date));
+  if (isBefore(scheduleDate, today)) return false;
+  const state = getScheduleAvailability(
+    schedule.registered_count,
+    schedule.quota,
+    nearFullThresholdPercent,
+    schedule.status === "ACTIVE",
+  );
+  return state !== "disabled" && state !== "full";
 }

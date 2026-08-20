@@ -11,6 +11,7 @@ import { buildDynamicRegistrationSchema } from "@/lib/validation";
 export type ActionState = {
   ok: boolean;
   message: string;
+  duplicateRegistration?: boolean;
   fieldErrors?: Record<string, string[] | undefined>;
 };
 
@@ -113,8 +114,8 @@ export async function submitRegistrationAction(
   }
 
   const answerData = parsed.data.answers as Record<string, string>;
-  if (!/^\d{1,6}$/.test(answerData.employee_number?.trim() || "")) {
-    return { ok: false, message: "Nomor pegawai wajib diisi maksimal 6 digit angka." };
+  if (!/^\d{6}$/.test(answerData.employee_number?.trim() || "")) {
+    return { ok: false, message: "Nomor pegawai wajib diisi tepat 6 digit angka." };
   }
   const normalizedPhone = normalizePhone(answerData.phone || "");
   const payload = {
@@ -125,10 +126,19 @@ export async function submitRegistrationAction(
     p_phone: normalizedPhone,
     p_answers: answerData,
     p_request_ip: null,
+    p_change_existing: formData.get("change_existing") === "true",
   };
 
   const { data, error } = await supabase.rpc("submit_public_registration", payload);
   if (error) {
+    if (error.message.includes("already_registered_change_available")) {
+      return {
+        ok: false,
+        duplicateRegistration: true,
+        message:
+          "Nomor pegawai ini sudah pernah mendaftar. Apakah Anda ingin mengubah jadwal pengambilan ke tanggal dan sesi yang baru dipilih?",
+      };
+    }
     const message = friendlyRegistrationError(error.message);
     return { ok: false, message };
   }
@@ -356,10 +366,10 @@ export async function saveQuestionAction(formData: FormData) {
     is_active: isCriticalSystemField ? true : formData.get("is_active") === "on",
   };
   if (question.field_key === "employee_number") {
-    question.min_length = 1;
+    question.min_length = 6;
     question.max_length = 6;
     question.validation_type = "employee_number";
-    question.validation_message ||= "Nomor pegawai maksimal 6 digit angka.";
+    question.validation_message ||= "Nomor pegawai wajib diisi tepat 6 digit angka.";
   }
   let questionId = id;
   if (id) {
@@ -466,12 +476,12 @@ export async function uploadLogoAction(
 
 function friendlyRegistrationError(message: string) {
   if (message.includes("duplicate") || message.includes("already_registered")) {
-    return "Nomor pegawai tersebut sudah terdaftar. Silakan hubungi Bagian Kepesertaan apabila memerlukan perubahan jadwal.";
+    return "Nomor pegawai tersebut sudah terdaftar. Jadwal hanya dapat diubah apabila status pendaftaran masih aktif.";
   }
   if (message.includes("slot_full")) return "Sesi yang dipilih sudah penuh. Silakan memilih sesi lain.";
   if (message.includes("daily_full")) return "Kuota tanggal yang dipilih sudah penuh.";
   if (message.includes("registration_closed")) return "Pendaftaran sudah ditutup.";
-  if (message.includes("invalid_employee_number")) return "Nomor pegawai wajib diisi maksimal 6 digit angka.";
+  if (message.includes("invalid_employee_number")) return "Nomor pegawai wajib diisi tepat 6 digit angka.";
   return "Terjadi kendala saat menyimpan pendaftaran. Silakan coba kembali.";
 }
 

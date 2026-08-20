@@ -221,7 +221,7 @@ function mapQuestions(rows) {
       placeholder: stringOrNull(row.Placeholder),
       help_text: stringOrNull(row.HelpText),
       required: toBoolean(row.Required, false) || ["full_name", "employee_number", "phone", "schedule"].includes(fieldKey),
-      min_length: nullableInteger(row.MinLength),
+      min_length: fieldKey === "employee_number" ? 6 : nullableInteger(row.MinLength),
       max_length: fieldKey === "employee_number" ? 6 : nullableInteger(row.MaxLength),
       validation_type: normalizeValidationType(row.ValidationType, fieldKey),
       validation_pattern: stringOrNull(row.Pattern),
@@ -454,11 +454,11 @@ function validateRegistrations(registrations) {
   const valid = [];
   const invalid = [];
   for (const registration of registrations) {
-    if (!/^\d{1,6}$/.test(registration.employee_number)) {
+    if (!/^\d{6}$/.test(registration.employee_number)) {
       invalid.push({
         employee_number: registration.employee_number,
         skipped_code: registration.registration_code,
-        reason: "Nomor pegawai harus 1-6 digit angka",
+        reason: "Nomor pegawai harus tepat 6 digit angka",
       });
       continue;
     }
