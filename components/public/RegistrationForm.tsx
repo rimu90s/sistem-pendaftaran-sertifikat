@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState, type FormEvent } from "react";
 import { useFormStatus } from "react-dom";
 import { CheckCircle2, ClipboardPenLine } from "lucide-react";
 import { submitRegistrationAction, type ActionState } from "@/app/actions";
@@ -19,6 +19,28 @@ export function RegistrationForm({
   settings: AppSettings;
 }) {
   const [state, action] = useActionState(submitRegistrationAction, initialState);
+  const [clientError, setClientError] = useState("");
+
+  function guardSubmit(event: FormEvent<HTMLFormElement>) {
+    const formData = new FormData(event.currentTarget);
+    const employeeNumber = String(formData.get("answers.employee_number") || "").trim();
+    if (!/^\d{1,6}$/.test(employeeNumber)) {
+      event.preventDefault();
+      setClientError("Nomor pegawai wajib diisi maksimal 6 digit angka.");
+      return;
+    }
+    if (!formData.get("schedule_id") || !formData.get("service_slot_id")) {
+      event.preventDefault();
+      setClientError("Pilih tanggal dan sesi pelayanan terlebih dahulu.");
+      return;
+    }
+    if (formData.get("agreement") !== "on") {
+      event.preventDefault();
+      setClientError("Centang pernyataan kebenaran data sebelum mengirim pendaftaran.");
+      return;
+    }
+    setClientError("");
+  }
 
   return (
     <section className="card section-card">
@@ -28,8 +50,9 @@ export function RegistrationForm({
           <p>{settings.form_intro}</p>
         </div>
       </div>
+      {clientError && <div className="alert error">{clientError}</div>}
       {!state.ok && state.message && <div className="alert error">{state.message}</div>}
-      <form action={action} className="form-grid">
+      <form action={action} className="form-grid" onSubmit={guardSubmit}>
         <div className="public-form-section">
           <div className="section-kicker">Data Peserta</div>
           <div className="public-question-grid">
@@ -48,7 +71,7 @@ export function RegistrationForm({
         </div>
 
         <label className="agreement">
-          <input type="checkbox" name="agreement" />
+          <input type="checkbox" name="agreement" required />
           <span>{settings.agreement_text}</span>
         </label>
 
@@ -61,6 +84,7 @@ export function RegistrationForm({
 function DynamicField({ question }: { question: FormQuestion }) {
   const name = `answers.${question.field_key}`;
   const required = question.required ? <span className="required"> *</span> : null;
+  const maxLength = question.field_key === "employee_number" ? 6 : question.max_length || undefined;
 
   if (question.field_type === "textarea") {
     return (
@@ -155,11 +179,32 @@ function DynamicField({ question }: { question: FormQuestion }) {
         placeholder={question.placeholder || undefined}
         required={question.required}
         minLength={question.min_length || undefined}
-        maxLength={question.max_length || undefined}
+        maxLength={maxLength}
+        inputMode={inputMode(question)}
+        pattern={inputPattern(question)}
+        title={inputTitle(question)}
       />
       {question.help_text && <span className="help">{question.help_text}</span>}
     </div>
   );
+}
+
+function inputMode(question: FormQuestion) {
+  if (question.field_key === "employee_number" || question.validation_type === "numeric") return "numeric";
+  if (question.field_type === "tel") return "tel";
+  if (question.field_type === "email") return "email";
+  return undefined;
+}
+
+function inputPattern(question: FormQuestion) {
+  if (question.field_key === "employee_number") return "\\d{1,6}";
+  if (question.validation_type === "numeric") return "\\d*";
+  return undefined;
+}
+
+function inputTitle(question: FormQuestion) {
+  if (question.field_key === "employee_number") return "Nomor pegawai maksimal 6 digit angka.";
+  return question.validation_message || undefined;
 }
 
 function inputType(fieldType: FormQuestion["field_type"]) {

@@ -113,6 +113,9 @@ export async function submitRegistrationAction(
   }
 
   const answerData = parsed.data.answers as Record<string, string>;
+  if (!/^\d{1,6}$/.test(answerData.employee_number?.trim() || "")) {
+    return { ok: false, message: "Nomor pegawai wajib diisi maksimal 6 digit angka." };
+  }
   const normalizedPhone = normalizePhone(answerData.phone || "");
   const payload = {
     p_schedule_id: parsed.data.schedule_id,
@@ -287,9 +290,10 @@ export async function saveContentItemAction(formData: FormData) {
   const supabase = createSupabaseAdminClient();
   if (!supabase) return;
   const id = String(formData.get("id") || "");
+  const parentId = String(formData.get("parent_id") || "") || null;
   const item = {
     type: String(formData.get("type") || "TERM"),
-    parent_id: String(formData.get("parent_id") || "") || null,
+    parent_id: parentId === id ? null : parentId,
     content: String(formData.get("content") || ""),
     sort_order: Number(formData.get("sort_order") || 1),
     is_active: formData.get("is_active") === "on",
@@ -351,6 +355,12 @@ export async function saveQuestionAction(formData: FormData) {
     sort_order: Number(formData.get("sort_order") || 1),
     is_active: isCriticalSystemField ? true : formData.get("is_active") === "on",
   };
+  if (question.field_key === "employee_number") {
+    question.min_length = 1;
+    question.max_length = 6;
+    question.validation_type = "employee_number";
+    question.validation_message ||= "Nomor pegawai maksimal 6 digit angka.";
+  }
   let questionId = id;
   if (id) {
     await supabase.from("form_questions").update(question).eq("id", id);
@@ -461,6 +471,7 @@ function friendlyRegistrationError(message: string) {
   if (message.includes("slot_full")) return "Sesi yang dipilih sudah penuh. Silakan memilih sesi lain.";
   if (message.includes("daily_full")) return "Kuota tanggal yang dipilih sudah penuh.";
   if (message.includes("registration_closed")) return "Pendaftaran sudah ditutup.";
+  if (message.includes("invalid_employee_number")) return "Nomor pegawai wajib diisi maksimal 6 digit angka.";
   return "Terjadi kendala saat menyimpan pendaftaran. Silakan coba kembali.";
 }
 

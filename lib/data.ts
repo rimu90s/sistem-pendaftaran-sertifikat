@@ -209,6 +209,7 @@ export async function getRegistrations({
   if (date) {
     const { data: schedules } = await supabase.from("schedules").select("id").eq("schedule_date", date);
     const ids = (schedules || []).map((item) => item.id);
+    if (ids.length === 0) return { data: [], count: 0 };
     if (ids.length > 0) query = query.in("schedule_id", ids);
   }
 

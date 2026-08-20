@@ -9,10 +9,10 @@ export default async function AdminLoginPage() {
       <main>
         <section className="card login-card">
           <div className="login-brand">
-            <Brand companyName={settings.company_name} logoUrl={settings.logo_url} />
+            <Brand companyName={settings.company_name} logoUrl={settings.logo_url} hideTextWhenLogo />
           </div>
           <div className="login-title">
-            <p>Sistem Pendaftaran Sertifikat</p>
+            <p>{settings.system_name}</p>
             <h1>Admin</h1>
             <h2>{settings.public_title}</h2>
             <p>Silakan masuk menggunakan akun administrator yang telah diberikan.</p>
@@ -21,7 +21,7 @@ export default async function AdminLoginPage() {
         </section>
       </main>
       <footer className="public-footer">
-        © 2026 {settings.company_name}
+        (c) 2026 {settings.company_name}
         <br />
         {settings.unit_name}
       </footer>

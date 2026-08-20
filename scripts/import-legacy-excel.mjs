@@ -104,13 +104,15 @@ async function main() {
   });
 
   const mappedRegistrations = mapRegistrations(registrations);
-  const dedupedRegistrations = dedupeRegistrations(mappedRegistrations);
+  const validRegistrations = validateRegistrations(mappedRegistrations);
+  const dedupedRegistrations = dedupeRegistrations(validRegistrations.valid);
   const plans = {
     settings: mapSettings(settings),
     schedules: mapSchedules(schedules, settings),
     content: mapContent(contents),
     questions: mapQuestions(questions),
     registrations: dedupedRegistrations.unique,
+    invalidRegistrations: validRegistrations.invalid,
     duplicateRegistrations: dedupedRegistrations.duplicates,
     auditLogs: mapAuditLogs(auditLogs),
   };
@@ -220,7 +222,7 @@ function mapQuestions(rows) {
       help_text: stringOrNull(row.HelpText),
       required: toBoolean(row.Required, false) || ["full_name", "employee_number", "phone", "schedule"].includes(fieldKey),
       min_length: nullableInteger(row.MinLength),
-      max_length: nullableInteger(row.MaxLength),
+      max_length: fieldKey === "employee_number" ? 6 : nullableInteger(row.MaxLength),
       validation_type: normalizeValidationType(row.ValidationType, fieldKey),
       validation_pattern: stringOrNull(row.Pattern),
       validation_message: stringOrNull(row.ErrorMessage),
@@ -428,6 +430,9 @@ async function importAuditLogs(supabase, logs) {
 function printPreview(plans) {
   console.log("\nPreview setting:", plans.settings.slice(0, 8));
   console.log("Registrasi siap import:", plans.registrations.length);
+  if (plans.invalidRegistrations.length > 0) {
+    console.warn("Registrasi tidak valid yang akan dilewati:", plans.invalidRegistrations);
+  }
   if (plans.duplicateRegistrations.length > 0) {
     console.warn("Duplikat nomor pegawai yang akan dilewati:", plans.duplicateRegistrations);
   }
@@ -443,6 +448,23 @@ function printPreview(plans) {
     date: row.pickup_date,
     slot: row.slot_code,
   })));
+}
+
+function validateRegistrations(registrations) {
+  const valid = [];
+  const invalid = [];
+  for (const registration of registrations) {
+    if (!/^\d{1,6}$/.test(registration.employee_number)) {
+      invalid.push({
+        employee_number: registration.employee_number,
+        skipped_code: registration.registration_code,
+        reason: "Nomor pegawai harus 1-6 digit angka",
+      });
+      continue;
+    }
+    valid.push(registration);
+  }
+  return { valid, invalid };
 }
 
 function dedupeRegistrations(registrations) {

@@ -4,11 +4,15 @@ export function Brand({
   companyName,
   logoUrl,
   compact = false,
+  hideTextWhenLogo = false,
 }: {
   companyName: string;
   logoUrl?: string | null;
   compact?: boolean;
+  hideTextWhenLogo?: boolean;
 }) {
+  const showText = !logoUrl || !hideTextWhenLogo;
+
   return (
     <div className={compact ? "admin-brand" : "brand-row"}>
       {logoUrl ? (
@@ -19,7 +23,7 @@ export function Brand({
           <Building2 size={compact ? 30 : 36} strokeWidth={2.4} />
         </div>
       )}
-      <div className={compact ? "" : "brand-name"}>{companyName}</div>
+      {showText && <div className={compact ? "admin-brand-name" : "brand-name"}>{companyName}</div>}
     </div>
   );
 }

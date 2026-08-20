@@ -11,13 +11,17 @@ export default async function RegistrationsPage({
 }) {
   const params = await searchParams;
   const page = Number(params.page || 1);
+  const limit = 10;
   const { data, count } = await getRegistrations({
     search: params.search,
     status: params.status,
     date: params.date,
     page,
-    limit: 10,
+    limit,
   });
+  const totalPages = Math.max(1, Math.ceil(count / limit));
+  const startRow = count === 0 ? 0 : (page - 1) * limit + 1;
+  const endRow = Math.min(page * limit, count);
 
   return (
     <AdminPage>
@@ -38,41 +42,107 @@ export default async function RegistrationsPage({
         <button className="btn btn-primary" type="submit">Terapkan Filter</button>
         <Link className="btn btn-link" href="/admin/registrations">Reset</Link>
       </form>
-      <p>Menampilkan {count} pendaftaran</p>
+      <div className="table-result-summary">
+        Menampilkan {startRow}-{endRow} dari {count} pendaftaran
+      </div>
       <section className="admin-card table-card">
         {data.length === 0 ? (
           <div className="empty-state">Belum ada pendaftaran.</div>
         ) : (
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Kode</th>
-                <th>Nama</th>
-                <th>Nomor Pegawai</th>
-                <th>Nomor HP</th>
-                <th>Tanggal</th>
-                <th>Sesi</th>
-                <th>Status</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.map((registration) => (
-                <tr key={registration.id}>
-                  <td>{registration.registration_code}</td>
-                  <td>{registration.full_name}</td>
-                  <td>{registration.employee_number}</td>
-                  <td>{displayPhone(registration.phone)}</td>
-                  <td>{registration.schedules?.schedule_date ? formatDateShort(registration.schedules.schedule_date) : "-"}</td>
-                  <td>{registration.service_slots?.label || "-"}</td>
-                  <td><StatusBadge status={registration.status} /></td>
-                  <td><Link href={`/admin/registrations/${registration.id}`}>Detail</Link></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Kode</th>
+                    <th>Nama</th>
+                    <th>Nomor Pegawai</th>
+                    <th>Nomor HP</th>
+                    <th>Tanggal</th>
+                    <th>Sesi</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.map((registration) => (
+                    <tr key={registration.id}>
+                      <td>{registration.registration_code}</td>
+                      <td>{registration.full_name}</td>
+                      <td>{registration.employee_number}</td>
+                      <td>{displayPhone(registration.phone)}</td>
+                      <td>{registration.schedules?.schedule_date ? formatDateShort(registration.schedules.schedule_date) : "-"}</td>
+                      <td>{registration.service_slots?.label || "-"}</td>
+                      <td><StatusBadge status={registration.status} /></td>
+                      <td><Link href={`/admin/registrations/${registration.id}`}>Detail</Link></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination currentPage={page} totalPages={totalPages} params={params} />
+          </>
         )}
       </section>
     </AdminPage>
   );
+}
+
+function Pagination({
+  currentPage,
+  totalPages,
+  params,
+}: {
+  currentPage: number;
+  totalPages: number;
+  params: Record<string, string | undefined>;
+}) {
+  if (totalPages <= 1) return null;
+  const pages = Array.from({ length: totalPages }, (_, index) => index + 1)
+    .filter((page) => page === 1 || page === totalPages || Math.abs(page - currentPage) <= 1);
+
+  return (
+    <nav className="pagination" aria-label="Navigasi halaman pendaftaran">
+      <Link
+        className={`btn btn-secondary compact-btn ${currentPage <= 1 ? "disabled-link" : ""}`}
+        href={pageHref(params, Math.max(1, currentPage - 1))}
+        aria-disabled={currentPage <= 1}
+      >
+        Sebelumnya
+      </Link>
+      <div className="pagination-pages">
+        {pages.map((page, index) => {
+          const previous = pages[index - 1];
+          return (
+            <span key={page} className="pagination-page-wrap">
+              {previous && page - previous > 1 && <span className="pagination-ellipsis">...</span>}
+              <Link
+                className={`pagination-page ${page === currentPage ? "active" : ""}`}
+                href={pageHref(params, page)}
+                aria-current={page === currentPage ? "page" : undefined}
+              >
+                {page}
+              </Link>
+            </span>
+          );
+        })}
+      </div>
+      <Link
+        className={`btn btn-secondary compact-btn ${currentPage >= totalPages ? "disabled-link" : ""}`}
+        href={pageHref(params, Math.min(totalPages, currentPage + 1))}
+        aria-disabled={currentPage >= totalPages}
+      >
+        Berikutnya
+      </Link>
+    </nav>
+  );
+}
+
+function pageHref(params: Record<string, string | undefined>, page: number) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value && key !== "page") query.set(key, value);
+  }
+  query.set("page", String(page));
+  return `/admin/registrations?${query.toString()}`;
 }

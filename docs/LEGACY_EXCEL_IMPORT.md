@@ -57,12 +57,13 @@ npm run import:legacy-excel -- "C:\Users\rimu9\Downloads\DB - Sistem Pendaftaran
 - Status `Terdaftar` menjadi `REGISTERED`
 
 Nomor pegawai tetap diperlakukan sebagai teks agar angka nol di depan tidak hilang.
+Nomor pegawai wajib berisi 1 sampai 6 digit angka sesuai aturan aplikasi baru.
 
 ## Catatan Duplikat
 
 Schema baru menolak nomor pegawai ganda sesuai PRD. Jika Excel berisi nomor pegawai yang sama lebih dari satu kali, importer hanya mengambil kemunculan pertama dan mencetak daftar baris yang dilewati.
 
-Jika data duplikat tersebut perlu dipilih manual, koreksi workbook terlebih dahulu atau hapus baris yang tidak digunakan sebelum menjalankan `--apply`.
+Importer juga melewati nomor pegawai yang tidak sesuai format 1 sampai 6 digit. Jika data duplikat atau tidak valid tersebut perlu dipilih manual, koreksi workbook terlebih dahulu atau hapus baris yang tidak digunakan sebelum menjalankan `--apply`.
 
 ## Setelah Import
 

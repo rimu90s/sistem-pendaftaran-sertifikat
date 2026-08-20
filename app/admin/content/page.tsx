@@ -5,6 +5,7 @@ import {
   setContentItemActiveAction,
   setQuestionActiveAction,
 } from "@/app/actions";
+import { EditDialog } from "@/components/admin/EditDialog";
 import { AdminPage } from "@/components/admin/AdminPage";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { getQuestions, getTerms } from "@/lib/data";
@@ -118,6 +119,7 @@ export default async function ContentPage({
 
 function TermsTable({ terms }: { terms: Awaited<ReturnType<typeof getTerms>> }) {
   const parentTerms = terms.filter((term) => !term.parent_id);
+  const childTerms = terms.filter((term) => term.parent_id);
 
   return (
     <section className="admin-card table-card editable-list-card">
@@ -127,34 +129,64 @@ function TermsTable({ terms }: { terms: Awaited<ReturnType<typeof getTerms>> }) 
           <p>Semua teks aktif tampil di halaman pendaftaran publik.</p>
         </div>
       </div>
-      <div className="editable-list">
-        {terms.map((term, index) => (
-          <div className="editable-item" key={term.id}>
-            <div className="editable-index">{index + 1}</div>
-            <div className="editable-main">
-              <p className={term.parent_id ? "editable-child-text" : undefined}>
-                {term.parent_id ? "- " : ""}{term.content}
-              </p>
-              <div className="editable-meta">
-                <StatusBadge status={term.is_active ? "Aktif" : "Tidak Aktif"} tone={term.is_active ? undefined : "INACTIVE"} />
-                <span>Urutan {term.sort_order}</span>
-                <span>{term.parent_id ? "Sub-item" : "Ketentuan utama"}</span>
-              </div>
-            </div>
-            <div className="editable-actions">
-              <EditTermDialog term={term} parentTerms={parentTerms} />
-              <form action={setContentItemActiveAction}>
-                <input type="hidden" name="id" value={term.id} />
-                <input type="hidden" name="is_active" value={term.is_active ? "false" : "true"} />
-                <button className="btn btn-secondary compact-btn" type="submit">
-                  {term.is_active ? "Nonaktifkan" : "Aktifkan"}
-                </button>
-              </form>
+      <div className="term-groups">
+        {parentTerms.map((term, index) => (
+          <div className="term-group" key={term.id}>
+            <TermRow term={term} index={index + 1} parentTerms={parentTerms} />
+            <div className="term-children">
+              {childTerms.filter((child) => child.parent_id === term.id).map((child, childIndex) => (
+                <TermRow
+                  term={child}
+                  index={`${index + 1}.${childIndex + 1}`}
+                  key={child.id}
+                  parentTerms={parentTerms}
+                  child
+                />
+              ))}
+              {childTerms.filter((child) => child.parent_id === term.id).length === 0 && (
+                <div className="term-empty-child">Belum ada sub-ketentuan.</div>
+              )}
             </div>
           </div>
         ))}
       </div>
     </section>
+  );
+}
+
+function TermRow({
+  term,
+  index,
+  parentTerms,
+  child = false,
+}: {
+  term: ContentItem;
+  index: number | string;
+  parentTerms: ContentItem[];
+  child?: boolean;
+}) {
+  return (
+    <div className={`editable-item term-row ${child ? "child" : ""}`}>
+      <div className="editable-index">{index}</div>
+      <div className="editable-main">
+        <p>{term.content}</p>
+        <div className="editable-meta">
+          <StatusBadge status={term.is_active ? "Aktif" : "Tidak Aktif"} tone={term.is_active ? undefined : "INACTIVE"} />
+          <span>Urutan {term.sort_order}</span>
+          <span>{child ? "Sub-ketentuan" : "Induk ketentuan"}</span>
+        </div>
+      </div>
+      <div className="editable-actions">
+        <EditTermDialog term={term} parentTerms={parentTerms} />
+        <form action={setContentItemActiveAction}>
+          <input type="hidden" name="id" value={term.id} />
+          <input type="hidden" name="is_active" value={term.is_active ? "false" : "true"} />
+          <button className="btn btn-secondary compact-btn" type="submit">
+            {term.is_active ? "Nonaktifkan" : "Aktifkan"}
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }
 
@@ -207,15 +239,8 @@ function EditTermDialog({
   parentTerms: ContentItem[];
 }) {
   return (
-    <details className="edit-details">
-      <summary className="btn btn-link">Edit</summary>
-      <div className="edit-backdrop">
-        <div className="edit-dialog">
-          <div className="edit-dialog-header">
-            <h3>Edit Ketentuan</h3>
-            <span className="help">Klik tombol Edit lagi untuk menutup.</span>
-          </div>
-          <form action={saveContentItemAction} className="form-grid">
+    <EditDialog label="Edit" title="Edit Ketentuan">
+      <form action={saveContentItemAction} className="form-grid">
             <input type="hidden" name="id" value={term.id} />
             <input type="hidden" name="type" value="TERM" />
             <div className="field">
@@ -244,10 +269,8 @@ function EditTermDialog({
               </label>
             </div>
             <button className="btn btn-primary" type="submit"><Save size={18} /> Simpan Perubahan</button>
-          </form>
-        </div>
-      </div>
-    </details>
+      </form>
+    </EditDialog>
   );
 }
 
@@ -265,15 +288,8 @@ function EditQuestionDialog({
     .join("\n");
 
   return (
-    <details className="edit-details">
-      <summary className="btn btn-link">Edit</summary>
-      <div className="edit-backdrop">
-        <div className="edit-dialog wide">
-          <div className="edit-dialog-header">
-            <h3>Edit Pertanyaan</h3>
-            <span className="help">Klik tombol Edit lagi untuk menutup.</span>
-          </div>
-          <form action={saveQuestionAction} className="form-grid">
+    <EditDialog label="Edit" title="Edit Pertanyaan" wide>
+      <form action={saveQuestionAction} className="form-grid">
             <input type="hidden" name="id" value={question.id} />
             {isCritical && (
               <>
@@ -319,9 +335,7 @@ function EditQuestionDialog({
               <label><input type="checkbox" name="is_active" defaultChecked={question.is_active} disabled={isCritical} /> Aktif</label>
             </div>
             <button className="btn btn-primary" type="submit"><Save size={18} /> Simpan Perubahan</button>
-          </form>
-        </div>
-      </div>
-    </details>
+      </form>
+    </EditDialog>
   );
 }
